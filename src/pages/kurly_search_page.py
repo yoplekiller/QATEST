@@ -2,7 +2,8 @@
 Kurly 검색 결과 페이지 Page Object
 마켓컬리 웹사이트의 검색 결과 기능을 담당하는 페이지 오브젝트
 """
-from typing import List
+import re
+from typing import Callable, List, Sequence, Tuple, TypeVar
 from selenium.webdriver.common.by import By
 from selenium.webdriver.remote.webelement import WebElement
 from selenium.common.exceptions import (
@@ -14,6 +15,24 @@ from selenium.common.exceptions import (
 from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.support.ui import WebDriverWait
 from src.pages.base_page import BasePage
+
+T = TypeVar("T")
+
+
+class PurchaseLimitReached(Exception):
+    """
+    상품마다 정해진 '최대 구매 수량'에 걸려 사이트가 수량 변경을 막았을 때.
+
+    2026-11-28·29, 12-05 CI 실패 원인(실측 스크린샷): 검색 결과 3번째 상품이 날마다 바뀌는데,
+    그날 상품이 '최대 구매 수량 2개'면 2 → 3 클릭에서 사이트가 경고창을 띄우고 수량을 그대로 둔다.
+    경고창이 + 버튼을 가려서 ElementClickInterceptedException으로 보이기도 했다.
+    결함이 아니라 상품 조건이므로, 테스트는 이 예외를 받으면 다른 상품으로 다시 시도한다.
+    """
+
+    def __init__(self, limit):
+        self.limit = limit
+        super().__init__(f"최대 구매 수량({limit}개)에 걸려 수량을 더 올릴 수 없음")
+
 
 class KurlySearchPage(BasePage):
     """
@@ -49,6 +68,9 @@ class KurlySearchPage(BasePage):
     QUANTITY_DISPLAY_IN_ALT = (By.XPATH, "(//*[@role='dialog']//button[@aria-label='Stepper minus'])[1]/following-sibling::p[1]")
     ADD_TO_CART_BUTTONS_IN_ALT = (By.XPATH, "//*[@role='dialog']//button[contains(.,'장바구니 담기')]") # 금액이 앞에 붙은 장바구니 담기 버튼 ALT 내
     ADD_TO_CART_TOAST = (By.XPATH, "//*[contains(text(),'장바구니에 상품을 담았습니다')]")
+    # 수량이 상품별 최대 구매 수량을 넘으면 뜨는 경고창 ("... 상품의 최대 구매 수량은 2개 입니다.")
+    PURCHASE_LIMIT_TEXT = (By.XPATH, "//*[contains(normalize-space(text()), '최대 구매 수량은')]")
+    PURCHASE_LIMIT_OK_BUTTON = (By.XPATH, "//button[normalize-space()='확인']")
     SEARCH_RESULT_ADD_BUTTONS = (
         By.XPATH,
         "//button[@type='button' and not(@disabled) and not(ancestor::*[@role='dialog']) and "
@@ -261,6 +283,28 @@ class KurlySearchPage(BasePage):
         self._get_wait(timeout).until(lambda d: self._read_quantity_in_alt() is not None)
         return self._read_quantity_in_alt()
 
+    def _read_purchase_limit_alert(self):
+        """최대 구매 수량 경고창이 떠 있으면 그 숫자를, 없으면 None을 돌려준다."""
+        for el in self.driver.find_elements(*self.PURCHASE_LIMIT_TEXT):
+            try:
+                if el.is_displayed():
+                    m = re.search(r"최대 구매 수량은\s*(\d+)", el.text)
+                    return int(m.group(1)) if m else -1
+            except StaleElementReferenceException:
+                continue
+        return None
+
+    def _dismiss_purchase_limit_alert(self) -> None:
+        """경고창의 '확인'을 눌러 닫는다(가려진 + 버튼을 다시 누를 수 있게)."""
+        for button in self.driver.find_elements(*self.PURCHASE_LIMIT_OK_BUTTON):
+            try:
+                if button.is_displayed():
+                    self.driver.execute_script("arguments[0].click();", button)
+                    break
+            except StaleElementReferenceException:
+                continue
+        self.wait_until_invisible(self.PURCHASE_LIMIT_TEXT, timeout=5)
+
     def _step_quantity_in_alt(self, button_locator, delta: int, times: int) -> None:
         """
         스텝퍼를 times번 누르고, 매번 수량이 실제로 delta만큼 바뀐 것까지 확인한다.
@@ -268,18 +312,57 @@ class KurlySearchPage(BasePage):
         예전에는 클릭 사이에 sleep(0.3)만 두고 예외를 삼켜서(return False) 클릭이 씹혀도
         테스트가 모른 채 진행했다(2026-10-24 CI: 초기 2, 기대 3 실패). 이제 반영을 기다리고,
         반영이 안 되면 어떤 값에서 멈췄는지 메시지와 함께 실패한다.
+
+        2026-12-09: 최대 구매 수량 경고창이 뜨면 "클릭이 안 먹었다"가 아니라
+        PurchaseLimitReached로 구분해서 올린다(테스트가 다른 상품으로 바꿀 수 있게).
         """
         for _ in range(times):
             before = self.get_quantity_in_alt()
             expected = before + delta
-            self.click(button_locator)
             try:
-                self._get_wait(5).until(lambda d: self._read_quantity_in_alt() == expected)
+                self.click(button_locator)
+            except TimeoutException:
+                limit = self._read_purchase_limit_alert()
+                if limit is not None:
+                    self._dismiss_purchase_limit_alert()
+                    raise PurchaseLimitReached(limit)
+                raise
+            try:
+                self._get_wait(5).until(
+                    lambda d: self._read_quantity_in_alt() == expected
+                    or self._read_purchase_limit_alert() is not None
+                )
             except TimeoutException:
                 self.take_screenshot(name="quantity_not_changed")
                 raise TimeoutException(
                     f"❌ 수량이 {before} → {expected}로 바뀌지 않았습니다(현재 {self._read_quantity_in_alt()})"
                 )
+            limit = self._read_purchase_limit_alert()
+            if limit is not None:
+                self.take_screenshot(name="purchase_limit_alert")
+                self._dismiss_purchase_limit_alert()
+                raise PurchaseLimitReached(limit)
+
+    def open_alt_and_run(
+        self, candidates: Sequence[int], action: Callable[[], T]
+    ) -> Tuple[int, T]:
+        """
+        candidates 순서대로 n번째 상품의 상품 선택 팝업을 열고 action을 실행한다.
+        상품의 최대 구매 수량 때문에 action이 막히면(PurchaseLimitReached) 팝업을 닫고
+        다음 상품으로 넘어간다. 성공한 상품 순번과 action 결과를 돌려준다.
+        """
+        skipped = []
+        for n in candidates:
+            self.click_nth_add_button(n)
+            self.select_first_option_if_needed()
+            try:
+                return n, action()
+            except PurchaseLimitReached as e:
+                skipped.append(f"{n}번째 상품(최대 {e.limit}개)")
+                self.close_cart_popup()
+        raise AssertionError(
+            "❌ 후보 상품이 전부 최대 구매 수량에 걸려 수량 조절을 확인할 수 없음: " + ", ".join(skipped)
+        )
 
     def quantity_up_in_alt(self, times: int = 1) -> None:
         """

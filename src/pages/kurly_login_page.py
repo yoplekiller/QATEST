@@ -21,8 +21,10 @@ class KurlyLoginPage(BasePage):
 
     # Locators
     LOGIN_BUTTON = (By.XPATH, "//a[contains(text(),'로그인')]")
-    USERNAME_INPUT = (By.XPATH, "//input[@placeholder='아이디를 입력해주세요']")
-    PASSWORD_INPUT = (By.XPATH, "//input[@placeholder='비밀번호를 입력해주세요']")
+    # 2026-12-09: 컬리가 안내 문구를 '아이디를 입력해주세요' → '아이디 5자 이상 입력'처럼 바꿈
+    # (PlaywrightQA도 12-08에 같은 변경으로 실패). 문구 전체 대신 앞부분만 보고 찾는다.
+    USERNAME_INPUT = (By.XPATH, "//input[starts-with(@placeholder, '아이디')]")
+    PASSWORD_INPUT = (By.XPATH, "//input[starts-with(@placeholder, '비밀번호')]")
     SUBMIT_BUTTON = (By.XPATH, "//button[@type='submit']")
   
 

@@ -16,12 +16,12 @@ class TestQuantity:
     **테스트 단계:**
     1. 마켓컬리 메인 페이지 접속
     2. '과자' 검색
-    3. 세 번째 상품의 장바구니 추가 버튼 클릭
+    3. 세 번째 상품의 담기 버튼 클릭 (최대 구매 수량에 걸리면 4·5번째 상품으로)
     4. 수량 올리기 버튼 2회 클릭
     5. 수량 내리기 버튼 1회 클릭
-    6. 최종 수량이 2인지 확인
+    6. 최종 수량이 시작값 +1인지 확인
 
-    **예상 결과:** 수량이 올바르게 조절됨 (최종 수량: 2)
+    **예상 결과:** 수량이 올바르게 조절됨 (시작값 +1)
     """)
     # TC: TC-UI-021, TC-UI-022 (SC-UI-012)
     def test_quantity_buttons(self, kurly_main_page, kurly_search_page):
@@ -36,26 +36,20 @@ class TestQuantity:
                 kurly_main_page.search_goods("과자")
                 kurly_main_page.wait_until_url_contains("search", timeout=10)
 
-            with allure.step("세 번째 상품의 장바구니 추가 버튼 클릭"):
-                kurly_search_page.click_nth_add_button(3)
-                kurly_search_page.wait_visible(kurly_search_page.ADD_TO_CART_BUTTONS_IN_ALT, timeout=10)
-                # 옵션형 상품(예: "~종 (택1)")은 아무 옵션도 선택 안 하면 수량이
-                # 0으로 남아있어 스텝퍼 클릭 시 레이아웃이 바뀌며 클릭이 씹히는
-                # 문제가 있었음(실측, 2026-09-20) - 미리 첫 옵션을 선택해 단일
-                # 상품과 동일한 조건으로 맞춘다.
-                kurly_search_page.select_first_option_if_needed()
+            with allure.step("상품 선택 팝업에서 수량 2회 증가 → 1회 감소 (3번째 상품부터)"):
+                # 상품마다 '최대 구매 수량'이 달라서(예: 2개 제한 상품은 2 → 3이 막힘),
+                # 막히면 다음 상품으로 넘어간다(2026-12-09, CI 간헐 실패 원인).
+                # 옵션형 상품은 0, 단일 상품은 1부터 시작해서(2026-09-20 실측)
+                # 고정값 대신 시작값 기준 상대 변화(+2-1=+1)로 검증한다.
+                def adjust():
+                    start = kurly_search_page.get_quantity_in_alt()
+                    kurly_search_page.quantity_up_in_alt(times=2)
+                    kurly_search_page.quantity_down_in_alt(times=1)
+                    return start
 
-            with allure.step("초기 수량 확인"):
-                # 옵션형 상품은 0, 단일 상품은 1부터 시작하는 등 상품에 따라
-                # 시작 수량이 달라서(실사이트 확인, 2026-09-20) 고정값 대신
-                # 실제 시작값 기준 상대 변화(+2-1=+1)로 검증한다.
-                initial_quantity = int(kurly_search_page.get_text(kurly_search_page.QUANTITY_DISPLAY_IN_ALT))
-
-            with allure.step("수량 2회 증가"):
-                kurly_search_page.quantity_up_in_alt(times=2)
-
-            with allure.step("수량 1회 감소"):
-                kurly_search_page.quantity_down_in_alt(times=1)
+                used_n, initial_quantity = kurly_search_page.open_alt_and_run([3, 4, 5], adjust)
+                allure.attach(f"{used_n}번째 상품으로 확인", name="사용한_상품",
+                              attachment_type=allure.attachment_type.TEXT)
 
             with allure.step("최종 수량 확인"):
                 expected_quantity = initial_quantity + 1

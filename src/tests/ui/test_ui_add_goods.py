@@ -18,7 +18,7 @@ class TestAddGoods:
     **테스트 단계:**
     1. 마켓컬리 메인 페이지 접속
     2. '과자' 검색
-    3. 세 번째 상품의 장바구니 추가 버튼 클릭
+    3. 세 번째 상품의 장바구니 추가 버튼 클릭 (최대 구매 수량에 걸리면 4·5번째 상품으로)
     4. 수량 올리기 (2회)
     5. 수량 내리기 (2회)
     6. 장바구니 담기 버튼 클릭
@@ -41,15 +41,16 @@ class TestAddGoods:
                 kurly_main_page.wait_until_url_contains("search", timeout=10)
 
             # When: 상품 추가 플로우 실행
-            with allure.step("세 번째 상품의 장바구니 추가 버튼 클릭"):
-                kurly_search_page.click_nth_add_button(3)
+            with allure.step("상품 선택 → 수량 조절(2회 증가, 1회 감소) → 담기 (3번째 상품부터)"):
+                # 최대 구매 수량에 걸리는 상품이면 다음 상품으로 넘어간다(2026-12-09).
+                def adjust_and_add():
+                    kurly_search_page.quantity_up_in_alt(2)
+                    kurly_search_page.quantity_down_in_alt(1)
+                    return kurly_search_page.add_to_cart_in_alt()
 
-            with allure.step("수량 조절 (2회 증가, 1회 감소)"):
-                kurly_search_page.quantity_up_in_alt(2)
-                kurly_search_page.quantity_down_in_alt(1)
-
-            with allure.step("장바구니에 담기"):
-                toast_seen = kurly_search_page.add_to_cart_in_alt()
+                used_n, toast_seen = kurly_search_page.open_alt_and_run([3, 4, 5], adjust_and_add)
+                allure.attach(f"{used_n}번째 상품으로 확인", name="사용한_상품",
+                              attachment_type=allure.attachment_type.TEXT)
 
             # Then: 검색 결과 및 추가 성공 확인
             with allure.step("결과 확인"):
