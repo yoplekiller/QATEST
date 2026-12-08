@@ -8,7 +8,7 @@
 [![Pytest](https://img.shields.io/badge/pytest-8.3-red.svg)](https://pytest.org/)
 
 > UI Test Automation for Kurly (Korean E-commerce) Website
-> Total 24 test cases (20 regular + 1 known issue (xfail) + 3 skipped)
+> Total 23 test cases (20 regular + 1 known issue (xfail) + 2 skipped)
 
 [Live Allure Report](https://yoplekiller.github.io/QATEST/)
 
@@ -57,15 +57,9 @@ QATEST/
 │   │   ├── kurly_goods_page.py    # Product details
 │   │   └── kurly_search_page.py   # Search results
 │   │
-│   ├── config/
-│   │   └── constants.py           # Timeouts, URL constants
-│   │
-│   ├── report/
-│   │   └── generate_excel_report.py
-│   │
 │   └── tests/
 │       ├── conftest.py            # Pytest Fixtures
-│       └── ui/                    # UI tests (24)
+│       └── ui/                    # UI tests (23)
 │
 ├── utils/
 │   ├── logger.py
@@ -129,7 +123,7 @@ allure serve ./allure-results
 
 ## Test Cases
 
-### UI Tests (24: 20 active · 1 known issue (xfail) · 3 skipped)
+### UI Tests (23: 20 active · 1 known issue (xfail) · 2 skipped)
 
 | Test | Cases | Validation |
 |------|-------|------------|
@@ -138,7 +132,6 @@ allure serve ./allure-results
 | `test_blank_search` | 1 | Empty keyword → '검색어를 입력해주세요' popup |
 | `test_ui_cart` | 1 | Cart icon click → cart page navigation |
 | `test_ui_add_goods` | 1 | Search → quantity adjustment (up ×2, down ×1) → add to cart → success toast |
-| `test_add_goods_to_cart` | 1 | ⚠️ skip - requires login (blocked by login bot detection) |
 | `test_ui_goods_add_flow` | 1 | ⚠️ skip - requires login (blocked by login bot detection) |
 | `test_cart_management` | 2 | Add 3 items → cart count 3; add 1 and remove → count 1 → 0 |
 | `test_ui_sort_button` | 4 | Sort by recommend / new / low price / high price |

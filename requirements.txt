@@ -1,6 +1,5 @@
 # Core Testing Framework
 pytest==8.3.4
-pytest-html==4.1.1
 pytest-metadata==3.1.1
 allure-pytest==2.13.5
 pytest-xdist==3.8.0
@@ -8,20 +7,12 @@ pytest-rerunfailures==16.7
 
 # Web Automation
 selenium==4.27.0
-webdriver-manager==4.0.2
 
 # HTTP (Slack 알림 업로드용)
 requests==2.32.3
 
-# Data Processing & Reporting
-pandas==2.2.3
-openpyxl==3.1.5
-
 # Configuration & Environment
 python-dotenv==1.0.1
-
-# Utilities
-colorama==0.4.6
 
 # Jira Integration
 jira==3.8.0

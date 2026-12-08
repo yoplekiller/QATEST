@@ -8,7 +8,7 @@
 [![Pytest](https://img.shields.io/badge/pytest-8.3-red.svg)](https://pytest.org/)
 
 > 마켓컬리 웹사이트 UI 테스트 자동화 프로젝트
-> 총 24개 테스트 케이스 (일반 실행 20개 + known issue(xfail) 1개 + skip 3개)
+> 총 23개 테스트 케이스 (일반 실행 20개 + known issue(xfail) 1개 + skip 2개)
 
 [Live Allure Report](https://yoplekiller.github.io/QATEST/)
 
@@ -59,15 +59,9 @@ QATEST/
 │   │   ├── kurly_goods_page.py    # 상품 상세
 │   │   └── kurly_search_page.py   # 검색 결과
 │   │
-│   ├── config/
-│   │   └── constants.py           # 타임아웃, URL 상수
-│   │
-│   ├── report/
-│   │   └── generate_excel_report.py
-│   │
 │   └── tests/
 │       ├── conftest.py            # Pytest Fixture
-│       └── ui/                    # UI 테스트 (총 24개 TC, xfail·skip 포함)
+│       └── ui/                    # UI 테스트 (총 23개 TC, xfail·skip 포함)
 │
 ├── utils/
 │   ├── logger.py
@@ -131,7 +125,7 @@ allure serve ./allure-results
 
 ## 테스트 케이스
 
-### UI 테스트 (24개: 20개 실행 · 1개 known issue(xfail) · 3개 skip)
+### UI 테스트 (23개: 20개 실행 · 1개 known issue(xfail) · 2개 skip)
 
 | 테스트 | 케이스 수 | 검증 내용 |
 |--------|-----------|-----------|
@@ -140,7 +134,6 @@ allure serve ./allure-results
 | `test_blank_search` | 1 | 빈 검색어 입력 시 '검색어를 입력해주세요' 팝업 확인 |
 | `test_ui_cart` | 1 | 장바구니 아이콘 클릭 → 장바구니 페이지 이동 확인 |
 | `test_ui_add_goods` | 1 | 상품 검색 → 수량 조절(2회 증가, 1회 감소) → 장바구니 담기 → 담기 완료 토스트 확인 |
-| `test_add_goods_to_cart` | 1 | ⚠️ skip - 로그인 필요(로그인 봇 탐지로 자동화 불가) |
 | `test_ui_goods_add_flow` | 1 | ⚠️ skip - 로그인 필요(로그인 봇 탐지로 자동화 불가) |
 | `test_cart_management` | 2 | 여러 상품(3개) 장바구니 담기 → 개수 3 확인, 1개 담고 삭제 → 개수 1→0 확인 |
 | `test_ui_sort_button` | 4 | 추천순 / 신상품순 / 낮은가격순 / 높은가격순 정렬 |
@@ -218,6 +211,14 @@ Slack 알림 발송 (utils/jira_status_watcher.py)
 
 
 ---
+## 최근 정리 (2026-12-09)
+
+- 아무 데서도 안 쓰던 코드 5개, 중복 테스트 1개, 안 쓰는 패키지 5개를 지웠습니다. ([기록](docs/changes/2026-12-09_cleanup-unused-files.md))
+- **지금 CI가 빨간 이유**: 테스트는 통과하지만, 연결된 Jira 계정이 오래 안 써서 정지돼 "Jira에 버그 등록" 단계가 실패합니다.
+- 장바구니 수량 테스트가 가끔 실패합니다(+ 버튼이 다른 요소에 가려짐). 고칠 예정입니다.
+
+---
+
 ## 관련 프로젝트
 
 - [PlaywrightQA](https://github.com/yoplekiller/PlaywrightQA) - Playwright/TypeScript E2E 테스트
